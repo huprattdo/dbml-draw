@@ -9,6 +9,7 @@ Opens an interactive viewer with IE notation (crow's foot) relationship markers.
 
 ```sh
 sudo dnf install \
+  cargo \
   pkgconf-pkg-config \
   glib2-devel \
   gtk3-devel \
@@ -16,8 +17,8 @@ sudo dnf install \
   libsoup3-devel \
   webkit2gtk4.1-devel \
   javascriptcoregtk4.1-devel
-cargo install --path .
 echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.zshrc
+cargo install --path .
 source ~/.zshrc
 ```
 

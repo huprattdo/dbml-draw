@@ -6,6 +6,10 @@ use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use tao::window::WindowBuilder;
 use wry::WebViewBuilder;
+#[cfg(target_os = "linux")]
+use tao::platform::unix::WindowExtUnix;
+#[cfg(target_os = "linux")]
+use wry::WebViewBuilderExtUnix;
 
 use crate::error::AppError;
 use crate::ir::Diagram;
@@ -47,7 +51,7 @@ pub fn run(diagram: Diagram, dbml_path: PathBuf, layout_path: PathBuf) -> Result
     let dbml_path_ipc = dbml_path.clone();
     let layout_path_ipc = layout_path.clone();
 
-    let webview = WebViewBuilder::new()
+    let builder = WebViewBuilder::new()
         .with_html(&html)
         .with_initialization_script(&init_script)
         .with_ipc_handler(move |message| {
@@ -79,9 +83,20 @@ pub fn run(diagram: Diagram, dbml_path: PathBuf, layout_path: PathBuf) -> Result
                     eprintln!("IPC error: {}", e);
                 }
             }
-        })
-        .build(&window)
-        .map_err(|e| AppError::EditorError(e.to_string()))?;
+        });
+
+    // On Linux, embed the webview in tao's GTK container. `build(&window)` needs an
+    // X11 window handle: it fails on Wayland and renders blank under XWayland.
+    #[cfg(target_os = "linux")]
+    let webview = {
+        let vbox = window
+            .default_vbox()
+            .ok_or_else(|| AppError::EditorError("window has no GTK container".into()))?;
+        builder.build_gtk(vbox)
+    };
+    #[cfg(not(target_os = "linux"))]
+    let webview = builder.build(&window);
+    let webview = webview.map_err(|e| AppError::EditorError(e.to_string()))?;
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
